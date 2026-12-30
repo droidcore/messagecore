@@ -19,6 +19,14 @@ import kotlin.concurrent.thread
 class Notifier(private val c: Context) {
     private val manager = c.getSystemService(NotificationManager::class.java)
 
+    /** Conversation shortcuts. Before Android 11 the app has to make room for a new one itself. */
+    private fun publish(shortcut: ShortcutInfo) {
+        val manager = c.getSystemService(ShortcutManager::class.java)
+        if (Build.VERSION.SDK_INT >= 30) { manager.pushDynamicShortcut(shortcut); return }
+        val others = manager.dynamicShortcuts.filter { it.id != shortcut.id }.sortedByDescending { it.lastChangedTimestamp }
+        manager.removeDynamicShortcuts(others.drop((manager.maxShortcutCountPerActivity - 1).coerceAtLeast(0)).map { it.id })
+        manager.addDynamicShortcuts(listOf(shortcut))
+    }
     fun show(thread: Long) {
         if (visible == thread) return
         val store = Store(c)
@@ -37,7 +45,7 @@ class Notifier(private val c: Context) {
         }
         val open = Intent(c, MainActivity::class.java).setAction(Intent.ACTION_VIEW).putExtra(MainActivity.THREAD, thread).setData(Uri.parse("droidcore-thread:$thread")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val shortcut = "thread-$thread"
-        c.getSystemService(ShortcutManager::class.java).pushDynamicShortcut(ShortcutInfo.Builder(c, shortcut).setShortLabel(title.take(40)).setLongLived(true).setIntent(open).setPerson(person(people.first()))
+        publish(ShortcutInfo.Builder(c, shortcut).setShortLabel(title.take(40)).setLongLived(true).setIntent(open).setPerson(person(people.first()))
             .setIcon(face(people.first())).build())
         val input = RemoteInput.Builder(REPLY).setLabel(c.getString(R.string.reply)).build()
         val reply = Notification.Action.Builder(Icon.createWithResource(c, R.drawable.ic_send), c.getString(R.string.reply), broadcast(thread, REPLY, true)).addRemoteInput(input).setAllowGeneratedReplies(false)

@@ -1,6 +1,6 @@
 # DroidCore Messages
 
-A messaging app for Android 11 and newer, in Google's Material 3 Expressive style. It does two things:
+A messaging app for Android 10 (LineageOS 17.1) and newer, in Google's Material 3 Expressive style. It does two things:
 
 - **Text anyone.** SMS and MMS to real phone numbers through your SIM card, as the phone's normal SMS app. These aren't encrypted, and your carrier's charges apply.
 - **DroidCore chat.** End-to-end encrypted messages between DroidCore accounts, with full-size photos, typing, "Delivered" and "Read".
