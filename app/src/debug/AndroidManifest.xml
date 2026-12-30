@@ -1,0 +1,4 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+    <!-- Debug builds may use a test server on the computer that runs the emulator. -->
+    <application android:usesCleartextTraffic="true" android:networkSecurityConfig="@xml/debug_network" tools:replace="android:usesCleartextTraffic" />
+</manifest>

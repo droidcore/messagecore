@@ -27,8 +27,18 @@ import java.util.concurrent.ConcurrentHashMap
 data class Contact(val address: String, val name: String?, val photo: Uri?) {
     val title get() = name ?: PhoneNumberUtils.formatNumber(address, java.util.Locale.getDefault().country) ?: address
 }
-data class Conversation(val thread: Long, val people: List<Contact>, val snippet: String, val date: Long, val unread: Boolean) {
+data class Conversation(val thread: Long, val people: List<Contact>, val snippet: String, val date: Long, val unread: Boolean, val user: String? = null) {
+    val page get() = if (user != null) "chat:$user" else "sms:$thread"
     val title get() = people.joinToString { it.title }
+}
+/** SMS threads and encrypted chats in one list. */
+fun inbox(c: Context, store: Store): List<Conversation> {
+    val chat = ChatStore.of(c)
+    val people = chat.people().associateBy { it.user }; val unread = chat.unread()
+    val chats = chat.latest().mapNotNull { m -> people[m.user]?.takeIf { it.standing != Standing.BLOCKED }?.let { p ->
+        Conversation(0, listOf(Contact(p.user, p.name, null)), if (p.standing == Standing.REQUEST) c.getString(R.string.request_note) else m.text, m.date, p.user in unread, p.user)
+    } }
+    return (store.conversations() + chats).sortedByDescending { it.date }
 }
 enum class State { SENDING, SENT, FAILED, RECEIVED, TO_DOWNLOAD }
 data class Message(val id: Long, val mms: Boolean, val state: State, val text: String, val date: Long, val images: List<Uri> = emptyList(), val sender: String? = null) {

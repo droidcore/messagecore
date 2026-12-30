@@ -1,0 +1,10 @@
+DroidCore Messages
+Copyright 2026 The DroidCore Project
+
+This product includes:
+
+- Matrix Rust SDK crypto bindings (org.matrix.rustcomponents:crypto-android), Apache-2.0, The Matrix.org Foundation C.I.C.
+- android-smsmms (com.klinkerapps:android-smsmms), Apache-2.0, Jacob Klinker, with MMS format classes from the Android Open Source Project
+- Jetpack Compose and AndroidX, Apache-2.0, The Android Open Source Project
+- Java Native Access (net.java.dev.jna:jna), used under Apache-2.0
+- Material icons, Apache-2.0, Google

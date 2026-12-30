@@ -47,6 +47,31 @@ class Notifier(private val c: Context) {
             .setVisibility(Notification.VISIBILITY_PRIVATE).setAutoCancel(true).setContentIntent(PendingIntent.getActivity(c, 0, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
             .addAction(reply).addAction(read).build())
     }
+    fun showChat(user: String) {
+        val store = ChatStore.of(c)
+        val who = store.person(user) ?: return
+        val open = Intent(c, MainActivity::class.java).setAction(Intent.ACTION_VIEW).putExtra(MainActivity.CHAT, user).setData(Uri.parse("droidcore-chat:$user")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        manager.createNotificationChannel(NotificationChannel(CHANNEL, c.getString(R.string.channel_messages), NotificationManager.IMPORTANCE_HIGH))
+        val note = Notification.Builder(c, CHANNEL).setSmallIcon(R.drawable.ic_chat).setCategory(Notification.CATEGORY_MESSAGE).setVisibility(Notification.VISIBILITY_PRIVATE).setAutoCancel(true)
+            .setContentIntent(PendingIntent.getActivity(c, 0, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+        // A stranger's words don't belong on the lock screen or in a heads-up.
+        if (who.standing != Standing.ACCEPTED) note.setContentTitle(c.getString(R.string.request_note)).setContentText("@" + who.username)
+        else {
+            val unread = store.messages(user, 8).takeWhile { it.state == ChatState.RECEIVED && !it.read }.reversed()
+            if (unread.isEmpty()) return
+            val person = Person.Builder().setName(who.name).setKey(user).setIcon(face(Contact(user, who.name, null))).build()
+            val style = Notification.MessagingStyle(Person.Builder().setName(c.getString(R.string.you)).build())
+            for (m in unread) style.addMessage(m.text.ifEmpty { c.getString(R.string.picture) }, m.date, person)
+            val data = Uri.parse("droidcore-chat:$user")
+            fun action(name: String, mutable: Boolean) = PendingIntent.getBroadcast(c, 0, Intent(name, data, c, NotificationReceiver::class.java).putExtra(MainActivity.CHAT, user),
+                PendingIntent.FLAG_UPDATE_CURRENT or if (!mutable) PendingIntent.FLAG_IMMUTABLE else if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
+            note.setStyle(style)
+                .addAction(Notification.Action.Builder(Icon.createWithResource(c, R.drawable.ic_send), c.getString(R.string.reply), action(REPLY, true)).addRemoteInput(RemoteInput.Builder(REPLY).setLabel(c.getString(R.string.reply)).build()).setAllowGeneratedReplies(false).build())
+                .addAction(Notification.Action.Builder(Icon.createWithResource(c, R.drawable.ic_check), c.getString(R.string.mark_read), action(READ, false)).build())
+        }
+        manager.notify(user, 0, note.build())
+    }
+    fun cancelChat(user: String) = manager.cancel(user, 0)
     private fun face(contact: Contact): Icon = contact.photo?.let { Icon.createWithContentUri(it) } ?: Icon.createWithResource(c, R.mipmap.ic_person_face)
     fun cancel(thread: Long) = manager.cancel(id(thread))
 
@@ -58,6 +83,7 @@ class Notifier(private val c: Context) {
         private const val CHANNEL = "messages"
         /** The conversation on screen doesn't need a notification. */
         @Volatile var visible: Long? = null
+        @Volatile var visibleChat: String? = null
         private fun id(thread: Long) = thread.hashCode()
     }
 }
@@ -69,6 +95,15 @@ class NotificationReceiver : BroadcastReceiver() {
         val pending = goAsync()
         thread {
             try {
+                intent.getStringExtra(MainActivity.CHAT)?.let { user ->
+                    val chat = Chat.of(c)
+                    if (intent.action == Notifier.REPLY && !text.isNullOrEmpty()) chat.send(user, text, null)
+                    chat.read(user)
+                    Notifier(c).cancelChat(user)
+                    // Wait for the queue, within the time Android gives.
+                    chat.run {}.get(8, java.util.concurrent.TimeUnit.SECONDS)
+                    return@thread
+                }
                 val store = Store(c)
                 if (intent.action == Notifier.REPLY && !text.isNullOrEmpty()) Sender(c).send(store.addresses(conversation), text)
                 store.markRead(conversation)
