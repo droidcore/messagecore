@@ -265,7 +265,21 @@ private fun SignInForm(chat: Chat) {
     fun go() { if (busy) return; busy = true; problem = null; scope.launch {
         try { withContext(Dispatchers.IO) { chat.signIn(username.trim(), password, create) } } catch (e: IOException) { problem = if (e is ApiException) e.message else offline } finally { busy = false }
     } }
+    val c = LocalContext.current
+    var phone by remember { mutableStateOf<String?>(null) }
+    // Checked again on return, because the person may have just signed in there.
+    LifecycleResumeEffect(Unit) {
+        val look = scope.launch { phone = withContext(Dispatchers.IO) { PhoneAccount.name(c) } }
+        onPauseOrDispose { look.cancel() }
+    }
+    fun usePhone() { if (busy) return; busy = true; problem = null; scope.launch {
+        try { withContext(Dispatchers.IO) { chat.signInWithPhone() } } catch (e: IOException) { problem = if (e is ApiException) e.message else offline } finally { busy = false }
+    } }
     Text(stringResource(R.string.account_intro), style = MaterialTheme.typography.bodyLarge)
+    phone?.let { name ->
+        Button(::usePhone, shapes = ButtonDefaults.shapes(), enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp)) { Text(stringResource(if (busy) R.string.working else R.string.continue_as, name)) }
+        Text(stringResource(R.string.other_account), style = MaterialTheme.typography.titleSmallEmphasized, color = MaterialTheme.colorScheme.primary)
+    }
     OutlinedTextField(username, { username = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.username)) }, singleLine = true, shape = MaterialTheme.shapes.large, keyboardOptions = KeyboardOptions(KeyboardCapitalization.None, false, KeyboardType.Ascii, ImeAction.Next))
     OutlinedTextField(password, { password = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.password)) }, singleLine = true, shape = MaterialTheme.shapes.large, visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(KeyboardCapitalization.None, false, KeyboardType.Password, ImeAction.Done), keyboardActions = KeyboardActions { go() },
         supportingText = if (create) ({ Text(stringResource(R.string.account_rules)) }) else null)

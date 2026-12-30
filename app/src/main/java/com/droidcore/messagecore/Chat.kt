@@ -44,22 +44,36 @@ class Chat internal constructor(private val c: Context, val store: ChatStore) {
 
     fun signIn(username: String, password: String, create: Boolean) = await {
         val session = ChatApi.post(if (create) "register" else "login", null, JSONObject().put("username", username).put("password", password).put("device_label", deviceLabel()))
-        val token = session.getString("token")
+        val token = session.getString("token"); val device = newDevice()
         try {
-            val alphabet = ('A'..'Z') + ('0'..'9'); val random = SecureRandom()
-            val device = String(CharArray(10) { alphabet[random.nextInt(alphabet.size)] })
             val reply = ChatApi.post("chat/enroll", token, JSONObject().put("device", device).put("label", deviceLabel()))
-            val user = reply.getString("user")
-            // Another account's history doesn't belong here.
-            if (store.get("user") != user) store.wipe()
-            store.set("user", user); store.set("ack", "0")
-            close(); File(c.filesDir, "crypto").deleteRecursively()
-            val s = Vault.SignIn(reply.getString("token"), user, device, session.getJSONObject("account").getString("username"), Base64.encodeToString(Box.key(), Base64.NO_WRAP))
-            vault.save(s); signIn.value = s
+            start(reply.getString("token"), reply.getString("user"), device, session.getJSONObject("account").getString("username"))
         } finally {
             // The account session isn't needed any more.
             try { ChatApi.post("logout", token, JSONObject()) } catch (_: IOException) {}
         }
+        publish()
+    }
+    /** Uses the account that DroidCore Services already has on this phone. No password is needed. */
+    fun signInWithPhone() = await {
+        val device = newDevice()
+        val reply = PhoneAccount.enroll(c, device)
+        start(reply.token, reply.user, device, reply.username)
+        publish()
+    }
+    private fun newDevice(): String {
+        val alphabet = ('A'..'Z') + ('0'..'9'); val random = SecureRandom()
+        return String(CharArray(10) { alphabet[random.nextInt(alphabet.size)] })
+    }
+    private fun start(token: String, user: String, device: String, username: String) {
+        // Another account's history doesn't belong here.
+        if (store.get("user") != user) store.wipe()
+        store.set("user", user); store.set("ack", "0")
+        close(); File(c.filesDir, "crypto").deleteRecursively()
+        val s = Vault.SignIn(token, user, device, username, Base64.encodeToString(Box.key(), Base64.NO_WRAP))
+        vault.save(s); signIn.value = s
+    }
+    private fun publish() {
         try { pump() } catch (_: IOException) { /* The next check publishes the keys. */ }
         Delivery.schedule(c)
     }

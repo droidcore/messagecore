@@ -13,9 +13,13 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- DroidCore Services lets only apps with the same signature ask for its account. -->
+    <uses-permission android:name="online.bindb.droidcore.dcs.permission.READ_CORE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_REMOTE_MESSAGING" />
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
+
+    <queries><package android:name="online.bindb.droidcore.dcs" /></queries>
 
     <application android:label="@string/app_name" android:icon="@mipmap/ic_launcher" android:allowBackup="false" android:dataExtractionRules="@xml/data_extraction_rules"
         android:supportsRtl="true" android:theme="@style/AppTheme" android:usesCleartextTraffic="false">

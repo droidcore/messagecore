@@ -101,4 +101,7 @@
     <string name="save">Save to gallery</string>
     <string name="saved">Saved</string>
     <string name="encrypted">Encrypted</string>
+    <string name="continue_as">Continue as %1$s</string>
+    <string name="other_account">Or use another account</string>
+    <string name="services_update">Update DroidCore Services first, or sign in with your password.</string>
 </resources>

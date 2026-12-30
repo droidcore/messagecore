@@ -9,8 +9,8 @@ android {
         applicationId = "com.droidcore.messagecore"
         minSdk = 29
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
         // A local test server can be used in debug builds: -PstagingApi=http://10.0.2.2:PORT/droidcore-account
         buildConfigField("String", "API", "\"https://bindb.online/droidcore-account\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
