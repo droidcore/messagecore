@@ -37,6 +37,7 @@ class Chat internal constructor(private val c: Context, val store: ChatStore) {
     val typing = MutableStateFlow(emptyMap<String, Long>())
     private val thread = Executors.newSingleThreadExecutor { Thread(it, "chat") }
     private var machine: OlmMachine? = null
+    private var serverTime = 0L
 
     fun <T> run(work: () -> T): Future<T> = thread.submit(work)
 
@@ -159,6 +160,24 @@ class Chat internal constructor(private val c: Context, val store: ChatStore) {
         val ids = store.markRead(user)
         if (ids.isNotEmpty() && vault.receipts && signIn.value != null && store.person(user)?.standing == Standing.ACCEPTED) run { signal(user, "read", ids, KEEP); quietly { pump() } }
     }
+    /** One step of setting up a video call. It is only useful now, so it isn't kept for later. */
+    fun sendCall(user: String, event: JSONObject, ttl: Int) = await {
+        need(); val id = UUID.randomUUID().toString()
+        if (store.person(user)?.standing != Standing.ACCEPTED) throw ApiException(404, c.getString(R.string.chat_unknown))
+        store.queue(id, user, event.put("kind", "call").toString(), ttl)
+        try { pump() } catch (e: IOException) { store.unqueue(id); throw e }
+    }
+    /** Checks every second while a call is being set up. */
+    fun hurry(seconds: Int) {
+        val end = System.currentTimeMillis() + seconds * 1000L
+        val running = hurryUntil > System.currentTimeMillis()
+        hurryUntil = end
+        if (!running && seconds > 0) kotlin.concurrent.thread(name = "hurry") { while (System.currentTimeMillis() < hurryUntil) { tryCheck(); Thread.sleep(1000) } }
+    }
+    @Volatile private var hurryUntil = 0L
+    /** A relay for calls that can't connect directly. Empty when the server has none. */
+    fun relay(): JSONObject = await { try { ChatApi.post("chat/relay", need().token, JSONObject()) } catch (e: ApiException) { if (e.status == 404) JSONObject() else throw e } }
+
     private fun signal(user: String, kind: String, ids: List<String>, ttl: Int) = (if (ids.isEmpty()) listOf(ids) else ids.chunked(100)).forEach {
         store.queue(UUID.randomUUID().toString(), user, JSONObject().put("kind", kind).put("ids", JSONArray(it)).toString(), ttl)
     }
@@ -266,6 +285,7 @@ class Chat internal constructor(private val c: Context, val store: ChatStore) {
         while (true) {
             val reply = ChatApi.post("chat/sync", s.token, JSONObject().put("ack", store.get("ack")?.toLong() ?: 0))
             val events = reply.getJSONArray("events").let { a -> List(a.length()) { a.getJSONObject(it) } }
+            serverTime = reply.getLong("now") * 1000
             val keys = JSONArray(); val changed = mutableSetOf<String>()
             for (e in events) when (e.getString("type")) {
                 "dc.devices" -> changed += e.getString("sender")
@@ -315,6 +335,11 @@ class Chat internal constructor(private val c: Context, val store: ChatStore) {
                 if (mine || !new) return
                 if (person.standing == Standing.ACCEPTED) signal(peer, "delivered", listOf(id), KEEP)
                 if (open) read(peer) else Notifier(c).showChat(peer)
+            }
+            "call" -> if (!mine) store.person(peer)?.takeIf { it.standing == Standing.ACCEPTED }?.let { person ->
+                val taken = VideoApp.deliver(c, person, event, maxOf(0, serverTime - time))
+                if (!taken && event.optString("step") == "offer" && !VideoApp.ready(c))
+                    store.add(ChatMessage(id, peer, ChatState.NOTICE, c.getString(R.string.call_needs_app, person.name), maxOf(time, store.lastDate(peer) + 1), null, true))
             }
             "typing" -> if (!mine && store.person(peer)?.standing == Standing.ACCEPTED) typing.value += peer to System.currentTimeMillis() + 8000
             "delivered", "read" -> if (!mine) event.getJSONArray("ids").let { a -> for (i in 0 until minOf(a.length(), 100)) {

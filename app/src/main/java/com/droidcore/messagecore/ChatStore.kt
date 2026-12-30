@@ -77,6 +77,7 @@ class ChatStore internal constructor(private val c: Context) : SQLiteOpenHelper(
     data class Out(val n: Long, val id: String, val user: String, val content: String, val ttl: Int, val created: Long)
     fun queue(id: String, user: String, content: String, ttl: Int) { writableDatabase.insertOrThrow("outbox", null, ContentValues().apply { put("id", id); put("user", user); put("content", content); put("ttl", ttl); put("created", System.currentTimeMillis()) }) }
     fun outbox() = rows("SELECT n,id,user,content,ttl,created FROM outbox ORDER BY n LIMIT 50") { Out(getLong(0), getString(1), getString(2), getString(3), getInt(4), getLong(5)) }
+    fun unqueue(id: String) { writableDatabase.delete("outbox", "id=?", arrayOf(id)) }
     fun sent(n: Long) { writableDatabase.delete("outbox", "n=?", arrayOf("$n")) }
 
     // Received, but not readable yet

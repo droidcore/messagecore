@@ -7,6 +7,8 @@ A messaging app for Android 10 (LineageOS 17.1) and newer, in Google's Material 
 
 Every conversation says which of the two it is.
 
+If DroidCore Services is on the phone and signed in, *Continue as* uses that account without a password. With [DroidCore Video](https://github.com/droidcore/corevid) installed, conversations have a video call button.
+
 ## What it doesn't do
 
 - **RCS.** Android only lets the phone maker's or carrier's own app use RCS. An app like this one can't, so nothing here is called RCS.

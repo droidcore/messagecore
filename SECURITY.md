@@ -22,4 +22,4 @@ The app hasn't had an independent security audit.
 - Never log contents, numbers, usernames, tokens or keys.
 - No cryptography of our own beyond calling AES-GCM for photos and the stored sign-in.
 - Links from other apps may fill the message box. Only a person sends.
-- Exported components need a permission that only Android holds, or must be harmless without one.
+- Exported components need a permission that only Android holds, must check for DroidCore's own signature, or must be harmless without one.

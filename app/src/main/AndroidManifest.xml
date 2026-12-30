@@ -19,7 +19,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_REMOTE_MESSAGING" />
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
 
-    <queries><package android:name="online.bindb.droidcore.dcs" /></queries>
+    <queries><package android:name="online.bindb.droidcore.dcs" /><package android:name="com.droidcore.corevid" /></queries>
 
     <application android:label="@string/app_name" android:icon="@mipmap/ic_launcher" android:allowBackup="false" android:dataExtractionRules="@xml/data_extraction_rules"
         android:supportsRtl="true" android:theme="@style/AppTheme" android:usesCleartextTraffic="false">
@@ -51,6 +51,8 @@
         </receiver>
         <receiver android:name=".ResultReceiver" android:exported="false" />
         <receiver android:name=".NotificationReceiver" android:exported="false" />
+        <!-- CallProvider itself checks that the caller has the same signature. A permission would depend on which app came first. -->
+        <provider android:name=".CallProvider" android:authorities="com.droidcore.messagecore.calls" android:exported="true" />
         <provider android:name=".PduProvider" android:authorities="com.droidcore.messagecore.pdu" android:exported="false" android:grantUriPermissions="true" />
         <provider android:name="com.klinker.android.send_message.MmsFileProvider" android:authorities="${applicationId}.MmsFileProvider" tools:node="remove" />
     </application>

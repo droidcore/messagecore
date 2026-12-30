@@ -82,6 +82,9 @@ import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/** Lets the video app open its call screen from ours. Android 14 and newer want that said. */
+private fun startAllowed() = if (android.os.Build.VERSION.SDK_INT >= 34) android.app.ActivityOptions.makeBasic().setPendingIntentBackgroundActivityStartMode(android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED).toBundle() else null
+
 /** An encrypted conversation with one DroidCore user. */
 @Composable
 fun DroidChatScreen(chat: Chat, user: String, back: () -> Unit) {
@@ -102,10 +105,12 @@ fun DroidChatScreen(chat: Chat, user: String, back: () -> Unit) {
     var lastTyping by remember { mutableLongStateOf(0L) }
     val problems = remember { SnackbarHostState() }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { it?.let { uri -> picture = uri } }
+    var video by remember { mutableStateOf(false) }
     val offline = stringResource(R.string.offline); val failed = stringResource(R.string.error_send)
     val list = rememberLazyListState()
     LifecycleResumeEffect(user) {
         Notifier.visibleChat = user
+        video = VideoApp.ready(c)
         Notifier(c).cancelChat(user)
         scope.launch(Dispatchers.IO) { chat.read(user) }
         onPauseOrDispose { Notifier.visibleChat = null }
@@ -123,6 +128,10 @@ fun DroidChatScreen(chat: Chat, user: String, back: () -> Unit) {
                 }
             }
         }, navigationIcon = { BackButton(back) }, actions = {
+            if (video && who?.standing == Standing.ACCEPTED && signedIn != null) IconButton({ scope.launch {
+                val open = withContext(Dispatchers.IO) { VideoApp.dial(c, who) }
+                try { open?.send(c, 0, null, null, null, null, startAllowed()) } catch (_: android.app.PendingIntent.CanceledException) {}
+            } }, shapes = IconButtonDefaults.shapes()) { Icon(painterResource(R.drawable.ic_video), stringResource(R.string.call_video)) }
             IconButton({ menu = true }, shapes = IconButtonDefaults.shapes()) { Icon(painterResource(R.drawable.ic_more), stringResource(R.string.chat_menu)) }
             DropdownMenu(menu, { menu = false }) {
                 DropdownMenuItem({ Text(stringResource(R.string.chat_security)) }, { menu = false; code = true })
